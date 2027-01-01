@@ -1,0 +1,35 @@
+{
+  "observations": 48,
+  "validation_months": [
+    "2016-09-30",
+    "2016-10-31",
+    "2016-11-30",
+    "2016-12-31",
+    "2017-01-31",
+    "2017-02-28"
+  ],
+  "test_months": [
+    "2017-03-31",
+    "2017-04-30",
+    "2017-05-31",
+    "2017-06-30",
+    "2017-07-31",
+    "2017-08-31",
+    "2017-09-30",
+    "2017-10-31",
+    "2017-11-30",
+    "2017-12-31"
+  ],
+  "forecast_horizon_months": 1,
+  "xgboost_parameters_selected_on_validation_only": {
+    "n_estimators": 50,
+    "max_depth": 2
+  },
+  "lstm_parameters_selected_on_validation_only": {
+    "sequence_length": 6,
+    "hidden_size": 16,
+    "epochs": 30
+  },
+  "winner_by_test_mape": "Prophet",
+  "test_mape": 15.35050968855724
+}

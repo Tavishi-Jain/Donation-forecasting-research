@@ -1,83 +1,91 @@
+# Donation forecasting research
 
-> A comparative ML research project evaluating five forecasting model families for predicting periodic revenue/donation-proxy trends, with an anomaly-aware drought detection framework for proactive NGO resource planning.
+This project tests whether common forecasting models can predict monthly sales in the Kaggle Superstore dataset, used only as a structural proxy for donation inflows. The dataset is US retail sales, not donation data; results do not establish performance for food banks or NGOs.
 
-**Author:** Tavishi Jain | CS + Applied Mathematics | R&D Dept., College Tech Society
+## Features
 
----
+- Aggregates transaction `Sales` by month and documents the source-data summary.
+- Compares a naive last-value baseline, ARIMA, Holt-Winters ETS, Prophet, XGBoost, and LSTM.
+- Uses six pre-test validation months to select XGBoost and LSTM settings. The test period is not used for tuning.
+- Evaluates every model on the same ten test months, refitting on an expanding history at each one-month forecast origin.
+- Generates CSV tables, a saved evaluation protocol, and figures from the same run.
+- Reports a 70%-of-prior-eight-month-mean shortfall flag as a heuristic diagnostic; it does not claim statistical validation or operational readiness.
 
-## Overview
+## Architecture
 
-Real-world NGO donation data is rarely public and difficult to source. This project uses the **Kaggle Superstore Sales dataset as a structural proxy** — its seasonal demand patterns, irregular spikes, and cyclical behaviour closely mirror donation time-series dynamics. The forecasting framework is designed to generalise directly to real donation data once available; the methodology, not the domain data, is the core contribution.
-
-The research compares five model families end-to-end, builds a donation drought detection system, and tests whether Indian cultural holiday covariates improve forecast accuracy — producing a full LaTeX research paper alongside the code.
-
----
-
-## Research Questions
-
-- **RQ1:** Which model family (classical statistical vs. ML vs. deep learning) achieves the best forecast accuracy on seasonal, irregular time-series data?
-- **RQ2:** Do Indian cultural holiday covariates (Diwali, Holi, etc.) meaningfully improve forecast accuracy when included as exogenous features?
-- **RQ3:** Can a rule-based drought detection framework reliably flag upcoming shortfall periods using model forecasts?
-
----
-
-## Key Results
-
-| Model | RMSE ($) | MAE ($) | MAPE (%) |
-|---|---|---|---|
-| ARIMA | 25,445.61 | 19,981.86 | 26.46 |
-| ETS (Holt-Winters) | 12,396.26 | 11,175.29 | 18.52 |
-| Prophet + Holidays | 14,811.52 | 11,286.44 | 16.15 |
-| **XGBoost** | **16,364.50** | **13,418.58** | **13.81 ✓** |
-| LSTM | 36,231.84 | 27,450.21 | 31.46 |
-
-**XGBoost achieved the best MAPE (13.81%)**, outperforming the ARIMA baseline by 12.65 percentage points. Notably, the deep learning LSTM underperformed simpler models — likely due to the limited dataset size, a finding discussed in the paper's limitations section.
-
----
-
-## Core Contribution: Drought Detection Framework
-
-The drought detection system flags any forecast month where predicted volume drops below **70% of the 8-month rolling average**. This gives NGOs advance warning of donation shortfalls, enabling proactive procurement decisions before a crisis occurs. Statistical significance of drought period differences was validated using a **Wilcoxon signed-rank test**.
-
----
-
-## Notebooks
-
-| # | Notebook | What it covers |
-|---|---|---|
-| 01 | `01_donation_eda.ipynb` | Data loading, cleaning, STL decomposition, ACF/PACF, descriptive statistics |
-| 02 | `02_arima_ets.ipynb` | ARIMA (auto_arima), ETS (Holt-Winters), residual analysis, confidence intervals |
-| 03 | `03_prophet.ipynb` | Prophet baseline, Indian holiday covariates, cross-validation, custom seasonality |
-| 04 | `04_xgboost.ipynb` | Feature engineering, XGBoost, hyperparameter tuning, SHAP feature importance |
-| 05 | `05_lstm.ipynb` | PyTorch LSTM, sequence modelling, hyperparameter sensitivity, multivariate variant |
-| 06 | `06_drought_stats.ipynb` | All-model comparison, drought detection framework, Wilcoxon significance test |
-
----
-
-## Dataset & Limitations
-
-**Dataset:** Kaggle Superstore Sales — [source](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final)
-
-This dataset was chosen as a proxy because actual NGO donation records are rarely publicly available and often too small for meaningful ML benchmarking. Superstore sales share key structural properties with donation data: pronounced seasonality, holiday-driven spikes, and irregular demand cycles. This is a known limitation of the study — results on real donation data may differ, particularly for models sensitive to domain-specific distributional features (e.g., LSTM). A full limitations discussion is included in the research paper.
-
----
-
-## Tech Stack
-
-Python · Pandas · NumPy · Matplotlib · Seaborn · Statsmodels · pmdarima · Prophet · XGBoost · PyTorch · scikit-learn · LaTeX (Overleaf)
-
----
-
-## How to Run
-
-```bash
-pip install pandas numpy matplotlib seaborn scikit-learn statsmodels pmdarima prophet xgboost torch jupyterlab
+```mermaid
+flowchart LR
+    A[Kaggle Superstore CSV] --> B[Monthly sales series]
+    B --> C[Validation-only tuning]
+    B --> D[Expanding rolling-origin evaluation]
+    C --> D
+    D --> E[Shared ten-month, one-month-ahead forecasts]
+    E --> F[Metrics and shortfall diagnostics]
+    E --> G[CSV tables and regenerated figures]
 ```
 
-Open notebooks in order (`01 → 06`) in VS Code or JupyterLab. Each notebook is self-contained with its own data loading cell.
+The implementation lives in `src/donation_forecasting/modeling.py` and `scripts/run_analysis.py`. The numbered notebooks now read the generated outputs or show the data summary; they do not contain a second forecasting implementation. Run the analysis before opening the result notebooks.
 
----
+## Setup and usage
 
-## Paper
+Python 3.12 is required. Install [uv](https://docs.astral.sh/uv/) if needed, then run:
 
-Full research paper written in LaTeX (Overleaf). Covers methodology, results, significance testing, and limitations. Available on request.
+```powershell
+uv sync --locked --group dev
+uv run --locked python scripts/fetch_dataset.py
+uv run --locked python scripts/run_analysis.py
+```
+
+The fetch script downloads the named CSV from the [Kaggle dataset page](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final) and verifies its SHA-256 before saving it under `data/`. The source dataset is not committed. Kaggle identifies the data as originating from Tableau and says it is for educational purposes; review the source terms before any redistribution or non-educational use.
+
+To analyze a different copy of the same CSV format:
+
+```powershell
+uv run --locked python scripts/run_analysis.py --data "path\to\Sample - Superstore.csv"
+```
+
+Generated files are written under `artifacts/`: `evaluation_protocol.json`, CSV tables in `artifacts/tables/`, and regenerated PNG figures in `artifacts/figures/`.
+
+## Validation and measured results
+
+The included dataset produced 48 monthly observations from January 2014 through December 2017. The six validation months are September 2016–February 2017; the ten test months are March–December 2017. Every test prediction is one month ahead and uses only observations available before that forecast origin. XGBoost selected 50 trees and depth 2; LSTM selected a six-month sequence, hidden size 16, and 30 epochs, using validation results only.
+
+These metrics were generated by `scripts/run_analysis.py` from the downloaded dataset. The lowest observed test MAPE was Prophet; the ranking is descriptive because the same holdout is used to compare models.
+
+| Model | Test months | RMSE (USD) | MAE (USD) | MAPE (%) |
+|---|---:|---:|---:|---:|
+| Prophet | 10 | 14,099.11 | 10,762.66 | 15.35 |
+| Prophet + US holidays | 10 | 14,099.11 | 10,762.66 | 15.35 |
+| ETS | 10 | 16,044.46 | 13,227.83 | 20.45 |
+| ARIMA | 10 | 22,711.68 | 16,411.81 | 22.87 |
+| XGBoost | 10 | 19,276.09 | 16,155.50 | 23.38 |
+| Naive (last value) | 10 | 24,634.08 | 21,308.09 | 32.28 |
+| LSTM | 10 | 34,680.66 | 27,028.26 | 34.35 |
+
+The holiday variant's scores match Prophet to the displayed precision. Because this series is sampled at month-end while holidays occur on specific days, this is not evidence that holidays have no effect on sales.
+
+The 70% shortfall rule uses only the preceding eight observed months. In this ten-month holdout, one actual month fell below the threshold and the selected Prophet forecast raised no flags. This small proxy-series check does not establish drought-detection reliability. No Wilcoxon test or other significance test was run.
+
+## Tests
+
+```powershell
+uv run --locked pytest
+```
+
+The tests cover lag-only feature construction, separation of validation and test windows, and the zero-actual edge case for MAPE. They use small synthetic inputs and do not need the Kaggle dataset.
+
+GitHub Actions runs the locked test suite on every push and pull request.
+
+## Limitations
+
+- The public data are US retail sales rather than NGO donations, and the Kaggle page describes the source as educational-use data.
+- There are only 48 monthly values. Results are sensitive to the holdout period and do not establish generalization.
+- Validation tunes only XGBoost and LSTM settings; ARIMA, ETS, and Prophet use the documented fixed configurations.
+- The one-step rolling evaluation reuses each newly observed test-month value as history for the next origin. It does not measure a fixed multi-month forecast made once at the start of the test period.
+- Prophet's holiday features are daily events applied to monthly endpoint observations; the holiday comparison is not a well-powered holiday-effect study.
+- Shortfall threshold selection is heuristic, and the ten-month check is not a statistical validation or deployment study.
+- A new PDF research paper was not generated. `PAPER_CORRECTIONS.md` maps unsupported claims in the committed PDF to replacement text.
+
+## Credentials and environment
+
+The workflow requires no secrets or `.env` values. `.env` is ignored and `.env.example` documents that no credentials are needed; no committed credentials were found in the reviewed repository files.
