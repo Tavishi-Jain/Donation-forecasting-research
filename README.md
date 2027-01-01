@@ -11,6 +11,8 @@ This project tests whether common forecasting models can predict monthly sales i
 - Generates CSV tables, a saved evaluation protocol, and figures from the same run.
 - Reports a 70%-of-prior-eight-month-mean shortfall flag as a heuristic diagnostic; it does not claim statistical validation or operational readiness.
 
+See the [project report](docs/PROJECT_REPORT.md) for the scope, implementation, data limitations, reproduced results, and next steps.
+
 ## Architecture
 
 ```mermaid
